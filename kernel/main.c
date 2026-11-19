@@ -523,7 +523,7 @@ int _main( int argc, char *argv[] )
 				SaveCard = false;
 			}
 		}
-		else if (USBStorage_StuckReportDue()) /* same as card saves: only write to SD while DI is idle */
+		else if (USBStorage_StuckReportDue()) /* queues the report; the log is written between games */
 		{
 			USBStorage_ReportStuck_MainThread();
 		}

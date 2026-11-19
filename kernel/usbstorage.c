@@ -223,6 +223,9 @@ typedef struct
 } usb_history_entry;
 
 #define USBSTUCK_SECS				5
+// Some drives stall for seconds every minute or two. The first stalls on a
+// drive get the command history, later ones a single line.
+#define USBSTUCK_DETAIL_LIMIT		3
 
 static const char *const __stage_names[] = {"", "CBW", "data", "CSW", "reset"};
 static usb_history_entry __history[USBHIST_SIZE];
@@ -300,6 +303,7 @@ static volatile u8 __inflight_op, __inflight_stage;
 static volatile u32 __inflight_arg;
 static volatile u16 __inflight_count;
 static u32 __stuck_reported_seq = 0;
+static u32 __stuck_reports = 0;	// since the drive was mounted
 
 static void __inflight_command(const u8 *cb, u8 cbLen, u32 len)
 {
@@ -337,21 +341,28 @@ bool USBStorage_StuckReportDue(void)
 }
 
 // Main thread, only while no disc read is in flight. The Slippi thread is
-// blocked in IOS, so its log queue and command history are not changing.
+// blocked in IOS, so its command history is not changing. The report is
+// queued, not written: the log is only written between games.
 void USBStorage_ReportStuck_MainThread(void)
 {
 	if (!USBStorage_StuckReportDue())
 		return; /* it returned in the meantime */
 	__stuck_reported_seq = __inflight_seq;
 	u32 secs = (read32(HW_TIMER) - __inflight_start) / (1000 * TICKS_PER_MS);
+	bool detail = __stuck_reports++ < USBSTUCK_DETAIL_LIMIT;
+	char count[16] = "";
+	if (!detail)
+		_sprintf(count, " (stall %u)", __stuck_reports);
 	if (__inflight_op == USBHIST_RESET)
-		ReplayLogMainThread("usb: reset recovery has not returned after %u s", secs);
+		ReplayLogMainThread("usb: reset recovery has not returned after %u s%s", secs, count);
 	else if (__inflight_count)
-		ReplayLogMainThread("usb: op %02X %X+%u has not returned from the %s stage after %u s",
-			__inflight_op, __inflight_arg, __inflight_count, __stage_names[__inflight_stage], secs);
+		ReplayLogMainThread("usb: op %02X %X+%u has not returned from the %s stage after %u s%s",
+			__inflight_op, __inflight_arg, __inflight_count, __stage_names[__inflight_stage], secs, count);
 	else
-		ReplayLogMainThread("usb: op %02X %ub has not returned from the %s stage after %u s",
-			__inflight_op, __inflight_arg, __stage_names[__inflight_stage], secs);
+		ReplayLogMainThread("usb: op %02X %ub has not returned from the %s stage after %u s%s",
+			__inflight_op, __inflight_arg, __stage_names[__inflight_stage], secs, count);
+	if (!detail)
+		return;
 	__history_logged = __history_count > USBHIST_SIZE ? __history_count - USBHIST_SIZE : 0;
 	__history_dump_with(ReplayLogMainThread);
 }
@@ -1038,6 +1049,7 @@ bool __has_device_after_change()
 					u8 max_lun = retval >= 0 ? (max_lun_buf[0] & 0xF) : 0;
 					ReplayLog("usb: found %04X:%04X, GET MAX LUN %d (max lun %u)", new_device.vid, new_device.pid, retval, max_lun);
 					__failed_commands = 0;
+					__stuck_reports = 0;
 					__history_logged = __history_count;
 					bool valid = __setValidLun(&new_device, max_lun);
 					__history_dump();

@@ -1,4 +1,5 @@
 #include "ReplayLog.h"
+#include "SlippiMemory.h"
 #include "common.h"
 #include "debug.h"
 #include "ff_utf8.h"
@@ -10,6 +11,8 @@
 
 // Fixed slots so the Slippi thread never allocates or waits
 #define LOG_SLOTS 48
+// Reports the main thread makes about a stuck Slippi thread
+#define MAIN_LOG_SLOTS 24
 #define LOG_LINE_LENGTH 92
 
 // A log left over from earlier sessions is restarted past this size
@@ -31,6 +34,13 @@ static volatile u32 head = 0;
 static volatile u32 tail = 0;
 static volatile u32 dropped = 0;
 static u32 reportedDropped = 0;
+
+// Main thread only
+static LogLine mainLines[MAIN_LOG_SLOTS];
+static u32 mainCount = 0;
+static u32 mainDropped = 0;
+
+extern struct recordingState gameState;
 
 static bool active = false;
 static FIL logFile;
@@ -97,9 +107,14 @@ void ReplayLog(const char *fmt, ...)
 	head = next;
 }
 
+// Nothing is written while a game is running. The main loop also handles the
+// game's EXI transfers, so time spent writing to the SD card stalls the game:
+// a tester saw a stutter each time a stuck-transfer report was written
+// mid-game. Lines wait in the queues and are written between games.
 bool ReplayLogPending(void)
 {
-	return active && head != tail && TimerDiffSeconds(lastFlush) >= LOG_FLUSH_INTERVAL_SECS;
+	return active && !gameState.inGame && (head != tail || mainCount > 0) &&
+		TimerDiffSeconds(lastFlush) >= LOG_FLUSH_INTERVAL_SECS;
 }
 
 static void writeLine(const char *line)
@@ -124,17 +139,26 @@ void ReplayLogFlush(void)
 {
 	char buffer[LOG_LINE_LENGTH + 32];
 	u32 now = GetCurrentTime();
+	u32 nowTick = read32(HW_TIMER);
+	u32 next = 0;
 
-	while (tail != head && sessionBytes < LOG_MAX_SESSION_BYTES)
+	// Both queues are in order; merge them, oldest first
+	while ((tail != head || next < mainCount) && sessionBytes < LOG_MAX_SESSION_BYTES)
 	{
 		barrier();
-		LogLine *line = &lines[tail];
-		writeStamped(now - TicksToSecs(read32(HW_TIMER) - line->tick), line->text);
+		bool fromSlippi = tail != head && (next >= mainCount ||
+			nowTick - lines[tail].tick >= nowTick - mainLines[next].tick);
+		LogLine *line = fromSlippi ? &lines[tail] : &mainLines[next];
+		writeStamped(now - TicksToSecs(nowTick - line->tick), line->text);
 		barrier();
-		tail = (tail + 1) % LOG_SLOTS;
+		if (fromSlippi)
+			tail = (tail + 1) % LOG_SLOTS;
+		else
+			next++;
 	}
+	mainCount = 0;
 
-	u32 droppedNow = dropped;
+	u32 droppedNow = dropped + mainDropped;
 	if (droppedNow != reportedDropped)
 	{
 		_sprintf(buffer, "%u lines dropped\r\n", droppedNow - reportedDropped);
@@ -165,12 +189,14 @@ void ReplayLogMainThread(const char *fmt, ...)
 	if (!active)
 		return;
 
-	// queued lines first, so the file stays in order
-	ReplayLogFlush();
-	if (!active)
+	if (mainCount == MAIN_LOG_SLOTS)
+	{
+		mainDropped++;
 		return;
+	}
 
-	text[LOG_LINE_LENGTH - 1] = 0;
-	writeStamped(GetCurrentTime(), text);
-	f_sync(&logFile);
+	LogLine *line = &mainLines[mainCount++];
+	line->tick = read32(HW_TIMER);
+	strncpy(line->text, text, LOG_LINE_LENGTH - 1);
+	line->text[LOG_LINE_LENGTH - 1] = 0;
 }

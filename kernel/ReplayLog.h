@@ -14,12 +14,13 @@ void ReplayLogInit(void);
 // since FatFs is not thread safe and the main thread owns the SD card.
 void ReplayLog(const char *fmt, ...);
 
-// Main thread, only while no disc read is in flight
+// Main thread, only while no disc read is in flight. Pending is false while a
+// game is running, so the SD card is only written between games.
 bool ReplayLogPending(void);
 void ReplayLogFlush(void);
 
-// Main thread, only while no disc read is in flight. Writes straight to the
-// file, for reports about the Slippi thread while it is stuck.
+// Main thread, for reports about the Slippi thread while it is stuck. Queued
+// separately and written in order with the Slippi thread's lines.
 void ReplayLogMainThread(const char *fmt, ...);
 
 #endif
