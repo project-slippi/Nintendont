@@ -21,6 +21,7 @@ I recommend using [Kadano's guide](https://docs.google.com/document/d/1iaPI7Mb5f
 
 ## Developers
 See [README.md](https://github.com/FIX94/Nintendont/blob/master/README.md) for standard Nintendont if you're new to Nintendont.
+Macos-compatible old versions of `devkitARM` and `devkitPPC` are available [here](https://web.archive.org/web/https://wii.leseratte10.de/devkitPro/).
 
 ### Build Requirements
 You will need to install part of the devkitPro toolchain to build Nintendont. Visit [the getting started page](https://devkitpro.org/wiki/Getting_Started) and find the instructions for your system. I recommend installing GBA, Wii, and GC packages. GBA is required to get `devkitARM` which isn't provided in the others. You effectively need `devkitARM` `devkitPPC` and `libogc`.
