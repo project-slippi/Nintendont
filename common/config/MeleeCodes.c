@@ -1,7 +1,7 @@
 #include "MeleeCodes.h"
 
-#include "../../kernel/gecko/g_ucf_084.h" // UCF codeset
-#include "../../kernel/gecko/g_ucf_084_stealth.h" // UCF Stealth
+#include "../../kernel/gecko/g_ucf_084b.h" // UCF codeset
+#include "../../kernel/gecko/g_ucf_084b_stealth.h" // UCF Stealth
 
 #include "../../kernel/gecko/g_pal.h" // PAL codeset
 
@@ -39,15 +39,15 @@ const MeleeCodeOption cfOptionOff = {
 const MeleeCodeOption cfOptionUcf = {
 	2, // value
 	"UCF", // name
-	g_ucf_084_size, // codeLen
-	g_ucf_084, // code
+	g_ucf_084b_size, // codeLen
+	g_ucf_084b, // code
 };
 
 const MeleeCodeOption cfOptionStealthUcf = {
 	3, // value
 	"Stealth", // name
-	g_ucf_084_stealth_size, // codeLen
-	g_ucf_084_stealth, // code
+	g_ucf_084b_stealth_size, // codeLen
+	g_ucf_084b_stealth, // code
 };
 
 const MeleeCodeOption *cfOptions[MELEE_CODES_CF_OPTION_COUNT] = {
@@ -56,21 +56,19 @@ const MeleeCodeOption *cfOptions[MELEE_CODES_CF_OPTION_COUNT] = {
 	&cfOptionStealthUcf,
 };
 
-// an additional space was added to all lines to accomdate "Stealth 0.84"
-// we can remove them once 0.84 is the only option
 static const char *cfDescription[] = {
 	"The type of controller fix to apply",
 	"",
-	"   [UCF]",
-	"    Will enable UCF 0.84. Includes",
+	"  [UCF]",
+	"    Will enable UCF 0.84b. Includes",
 	"    dashback, shield drop,",
 	"    wiggle out of tumble,",
 	"    1.0 cardinals, frame 1 SDI fix,",
 	"    and shield drop range up",
 	"    conditional increase.",
 	"",
-	"   [Stealth]",
-	"    Enables UCF 0.84 without the",
+	"  [Stealth]",
+	"    Enables UCF 0.84b without the",
 	"    CSS text",
 	"",
 	NULL
