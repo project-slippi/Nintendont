@@ -55,7 +55,6 @@ struct ipcmessage DI_CallbackMsg;
 u32 DI_MessageQueue = 0xFFFFFFFF;
 static u8 *DI_MessageHeap = NULL;
 bool DI_IRQ = false;
-u32 DI_Thread = 0;
 s32 DI_Handle = -1;
 u64 ISOShift64 = 0;
 static u32 Streaming = 0; //internal

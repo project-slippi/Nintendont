@@ -107,6 +107,8 @@ u32 slippi_use_port_a = 0;
 bool access_led = false;
 vu32 sdhc_log_enabled = 0;
 
+u32 DI_Thread = 0;
+
 // ----------------------------------------------------------------------------
 
 // The kernel entrypoint
@@ -127,8 +129,6 @@ int _main( int argc, char *argv[] )
 		virtentry = 0x20109740; //Address on Wii 
 
 	s32 ret = 0;
-	u32 DI_Thread = 0;
-
 
 /* ES_INIT BOOT STAGE
  * Flip some bit for enabling the DVD drive. Does HID initialization, although

@@ -12,6 +12,7 @@
 #include "vsprintf.h"
 #include "Config.h"
 #include "ff_utf8.h"
+#include "DI.h"
 
 #ifdef SLIPPI_DEBUG
 #include "SlippiDebug.h"
@@ -306,6 +307,7 @@ int _vsprintf(char *buf, const char *fmt, va_list args)
  */
 extern u32 early_gecko_logging; 
 extern u32 slippi_use_port_a;
+extern u32 DI_Thread;
 int dbgprintf( const char *fmt, ...)
 {
 	// If no logging is enabled, do nothing.
@@ -348,6 +350,9 @@ int dbgprintf( const char *fmt, ...)
 
 	if ((sdhc_log_enabled == 1) && (sdhc_log_status == FR_OK))
 	{
+		if (DI_Thread > 0 && thread_get_id() != DI_Thread )
+			DIFinishAsync(); // fs is NOT thread safe, try to avoid conflicts
+
 		f_lseek(&sdhc_log, sdhc_log.obj.objsize);
 		f_write(&sdhc_log, buffer, strlen(buffer), &num_bytes);
 		f_sync(&sdhc_log);
